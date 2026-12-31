@@ -1,4 +1,4 @@
-/// Unit tests for the 22-model pinned speech catalog, legacy GGML `.bin` validation and discovery,
+/// Unit tests for the 23-model pinned speech catalog, legacy GGML `.bin` validation and discovery,
 /// runtime language hint translation, and the General Settings inline Language picker.
 namespace hex
 

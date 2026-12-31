@@ -111,7 +111,11 @@ priv struct ModelDownloadRuntime {
 
 priv fn dl_action_allowed(rt: ModelDownloadRuntime, act: ModelDownloadAction) -> bool {
     match act {
-        ModelDownloadAction.Start { slot } => rt.active_job_id == 0 && (slot != MODEL_SLOT_CLEANUP || cleanup_model_download_supported())
+        ModelDownloadAction.Start { slot } => {
+            if rt.active_job_id != 0 { return false }
+            if slot == MODEL_SLOT_CLEANUP { return cleanup_model_download_supported() }
+            core_speech_slot_supported(slot)
+        }
         ModelDownloadAction.Cancel => true
     }
 }

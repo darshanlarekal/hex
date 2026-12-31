@@ -539,9 +539,6 @@ if hex_is_windows; then
   cp -R "$ROOT/resources/icons" "$STAGE_DIR/resources/icons"
   rm -f "$STAGE_DIR/resources/icons/onboarding/guide.metal" "$STAGE_DIR/resources/icons/onboarding/guide.wgsl" \
     "$STAGE_DIR/resources/icons/menubar-idle@2x.png" "$STAGE_DIR/resources/icons/menubar-recording@2x.png"
-  if [ -d "$ROOT/resources/tinyasr" ]; then
-    cp -R "$ROOT/resources/tinyasr" "$STAGE_DIR/resources/tinyasr"
-  fi
   if [ -d "$ROOT/resources/sounds" ]; then
     cp -R "$ROOT/resources/sounds" "$STAGE_DIR/resources/sounds"
   fi
@@ -618,9 +615,6 @@ chmod +x "$APP_DIR/Contents/MacOS/blood-hex"
 ln -sfn blood-hex "$APP_DIR/Contents/MacOS/hex"
 if [ -f "$DSP_OUT" ]; then
   cp -f "$DSP_OUT" "$APP_DIR/Contents/Frameworks/libhex_dsp.dylib"
-fi
-if [ -d "$ROOT/resources/tinyasr" ]; then
-  cp -R "$ROOT/resources/tinyasr" "$APP_DIR/Contents/Resources/tinyasr"
 fi
 if [ -d "$ROOT/resources/sounds" ]; then
   cp -R "$ROOT/resources/sounds" "$APP_DIR/Contents/Resources/sounds"

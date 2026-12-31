@@ -422,7 +422,7 @@ jobs:
             curl unzip jq dpkg-dev \
             libwayland-dev libxcb1-dev libxcb-randr0-dev libxkbcommon-dev \
             libfreetype-dev libharfbuzz-dev libfontconfig-dev \
-            libvulkan-dev mesa-vulkan-drivers
+            libvulkan-dev mesa-vulkan-drivers zlib1g-dev
           clang-19 --version
           cache_dir="$RUNNER_TEMP/blood-cache"
           mkdir -p "$cache_dir"
@@ -518,7 +518,7 @@ jobs:
           Installed-Size: ${installed_kb}
           Maintainer: Anomaly <hex@anoma.ly>
           Homepage: ${RELEASE_NOTES_URL}
-          Depends: libc6 (>= 2.38), libgcc-s1, libstdc++6, libwayland-client0, libxkbcommon0, libxcb1, libxcb-randr0, libharfbuzz0b, libfontconfig1, libfreetype6, libvulkan1, curl
+          Depends: libc6 (>= 2.38), libgcc-s1, libstdc++6, libwayland-client0, libxkbcommon0, libxcb1, libxcb-randr0, libharfbuzz0b, libfontconfig1, libfreetype6, libvulkan1, zlib1g, curl
           Recommends: mesa-vulkan-drivers, libasound2t64 | libasound2, libpulse0, libdbus-1-3, wl-clipboard, wtype, ydotool, xdg-utils
           Description: Hex voice dictation (Blood beta)
            Local voice dictation and transcription written in Blood.

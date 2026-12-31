@@ -201,22 +201,22 @@ priv fn model_filename_installed(models: [InstalledModel], filename: str) -> boo
     false
 }
 
-/// Number of core downloadable speech models not yet present in `models`.
+/// Number of core downloadable speech models supported on this OS and not yet present in `models`.
 priv fn missing_core_speech_count(models: [InstalledModel]) -> u64 {
     let n: u64 = 0
     for s in 0..MODEL_SPEECH_CATALOG_COUNT {
-        if core_download_model(s) is .Some(m) && !model_filename_installed(models, m.filename) {
+        if core_speech_slot_supported(s) && core_download_model(s) is .Some(m) && !model_filename_installed(models, m.filename) {
             n += 1
         }
     }
     n
 }
 
-/// Returns the catalog slot of the `idx`-th missing core speech model.
+/// Returns the catalog slot of the `idx`-th missing core speech model supported on this OS.
 priv fn missing_core_speech_slot_at(models: [InstalledModel], idx: u64) -> Option<u64> {
     let k: u64 = 0
     for s in 0..MODEL_SPEECH_CATALOG_COUNT {
-        if core_download_model(s) is .Some(m) && !model_filename_installed(models, m.filename) {
+        if core_speech_slot_supported(s) && core_download_model(s) is .Some(m) && !model_filename_installed(models, m.filename) {
             if k == idx { return .Some(s) }
             k += 1
         }
@@ -536,6 +536,17 @@ priv fn draw_model_picker_list(
 /// The downloadable Cleanup v3 tagger archive is a macOS-only CoreML bundle.
 priv fn cleanup_model_download_supported() -> bool {
     std.os.macos()
+}
+
+/// TinyASR INT4 (`.tzf.gz`) is currently compiled and linked on Linux only.
+priv fn tinyasr_model_supported() -> bool {
+    std.os.linux()
+}
+
+priv fn core_speech_slot_supported(slot: u64) -> bool {
+    let .Some(m) = core_download_model(slot) else { return false }
+    if m.kind == DL_KIND_TINYASR_GZ { return tinyasr_model_supported() }
+    true
 }
 
 priv fn cleanup_button_label(snap: SettingsSnap) -> str {

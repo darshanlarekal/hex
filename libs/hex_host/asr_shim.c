@@ -342,8 +342,7 @@ uint64_t hex_asr_shim_load(const uint8_t *path, size_t path_len, uint64_t use_gp
     if (hex_tinyasr_path_supported(cpath)) {
         uint8_t tz_err[512] = {0};
         uint64_t tz_caps[7] = {0};
-        uint64_t threads = (uint64_t)asr_resolve_threads(n_threads, 0u);
-        HexTinyAsr *tz = hex_tinyasr_load(cpath, threads, tz_caps, 7u, tz_err, sizeof(tz_err) - 1u);
+        HexTinyAsr *tz = hex_tinyasr_load(cpath, n_threads, tz_caps, 7u, tz_err, sizeof(tz_err) - 1u);
         if (!tz) {
             char terr[512];
             memcpy(terr, tz_err, sizeof(terr));

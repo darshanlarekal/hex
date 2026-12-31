@@ -49,15 +49,20 @@ test "resolve_hf_endpoint rejects non-HTTPS, credentials, queries, fragments and
 
 test "missing_core_speech_count filters already installed models case-insensitively and routes clicks" {
     let empty: Vec<InstalledModel> = []
-    assert missing_core_speech_count(empty.view_of()) == MODEL_SPEECH_CATALOG_COUNT
+    let expect_n = if tinyasr_model_supported() { MODEL_SPEECH_CATALOG_COUNT } else { MODEL_SPEECH_CATALOG_COUNT - 1 }
+    assert missing_core_speech_count(empty.view_of()) == expect_n
     assert missing_core_speech_slot_at(empty.view_of(), 0) == .Some(MODEL_SLOT_PARAKEET)
     assert missing_core_speech_slot_at(empty.view_of(), 1) == .Some(MODEL_SLOT_COHERE)
-    assert missing_core_speech_slot_at(empty.view_of(), 22) == .Some(22)
+    if tinyasr_model_supported() {
+        assert missing_core_speech_slot_at(empty.view_of(), 22) == .Some(22)
+    } else {
+        assert missing_core_speech_slot_at(empty.view_of(), 22) is .None
+    }
 
     let one: Vec<InstalledModel> = [InstalledModel { path: "/m/p.gguf", filename: "Parakeet-Unified-EN-0.6b-Q8_0.GGUF", display_name: "Parakeet 0.6B", size_mb: 697, active: true }]
-    assert missing_core_speech_count(one.view_of()) == MODEL_SPEECH_CATALOG_COUNT - 1
+    assert missing_core_speech_count(one.view_of()) == expect_n - 1
     assert missing_core_speech_slot_at(one.view_of(), 0) == .Some(MODEL_SLOT_COHERE)
-    assert model_picker_row_count(one.view_of()) == MODEL_SPEECH_CATALOG_COUNT
+    assert model_picker_row_count(one.view_of()) == expect_n
 
     let st = HistoryUiState.new()
     st.picker = .Model
@@ -478,7 +483,7 @@ test "can_delete_installed_model allows owned and shared catalog models with str
             assert !can_delete_installed_model(mdt_model(p, 700, false, false), c_dl)
         }
 
-        // Non-catalog files, cleanup slot 22, siblings in hex/, outside dirs, nested, dir, missing, and traversal.
+        // Non-catalog files, cleanup slot 23, siblings in hex/, outside dirs, nested, dir, missing, and traversal.
         for bad in [
             bad_custom, bad_bin, bad_aux, bad_cleanup_zip, bad_cleanup_nested, hex_cleanup,
             bad_txt, bad_part, bad_stem, nested_gguf, hex_nested_gguf, hex_root_gguf.clone(),

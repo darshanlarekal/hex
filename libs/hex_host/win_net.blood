@@ -623,7 +623,7 @@ pub fn win_download_start(
     job_id: u64, slot: u64, kind: u64, url: [u8], models_dir: [u8],
     filename: [u8], expected_bytes: u64, sha256_hex: [u8], user_agent: [u8],
 ) -> u64 {
-    if job_id == 0 || kind > 2 || sha256_hex.len() != 64 { return 0 }
+    if job_id == 0 || kind > 1 || sha256_hex.len() != 64 { return 0 }
     let .Some(url_s) = win_dl_decode_str(url, 2048) else { return 0 }
     let .Some(dir_s) = win_dl_decode_str(models_dir, 4096) else { return 0 }
     let .Some(name_s) = win_dl_decode_str(filename, 200) else { return 0 }
