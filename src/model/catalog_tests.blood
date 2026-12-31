@@ -230,6 +230,8 @@ test "model family and streaming capability: GGUF metadata, Hex 3 filenames, and
     assert model_family_from_name("cohere-transcribe-2.0-nano-Q8_0.gguf") == .Cohere
     assert model_family_from_name("QwenCleo-ASR-1.7B-Q8_0.gguf") == .Qwen3
     assert model_family_from_name("ivrit-whisper-large-v3-turbo-Q8_0.gguf") == .Whisper
+    assert model_family_from_name("en-ru-uk.tzf.gz") == .TinyAsr
+    assert model_family_from_name("tinyasr-en.tzf") == .TinyAsr
     assert model_family_from_name("my-custom-ukrainian-ft-Q8_0.gguf") == .Unknown
 
     // GGUF general.architecture wins over arbitrary or misleading filenames.
@@ -245,6 +247,7 @@ test "model family and streaming capability: GGUF metadata, Hex 3 filenames, and
 
     // Streaming capability: only true streaming variants pass the filename fallback.
     assert model_name_streams("parakeet-unified-en-0.6b-Q8_0.gguf")
+    assert model_name_streams("en-ru-uk.tzf.gz")
     assert model_name_streams("nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf")
     assert !model_name_streams("fluid-speech-pro-Q8_0.gguf")
     assert !model_name_streams("parakeet-fluid-speech-pro-custom-Q8_0.gguf")
@@ -289,6 +292,8 @@ test "model display names: no 3-token truncation, non-ASCII UTF-8 safety, and sa
     assert model_display_name("fluid-speech-pro-BF16.gguf") == "Fluid Speech Pro"
     assert model_display_name("underdog-bark-3.0-pro-Q8_0.gguf") == "Underdog Bark 3.0 Pro"
     assert model_display_name("cohere-transcribe-2.0-nano-Q8_0.gguf") == "Cohere Transcribe 2.0 Nano"
+    assert model_display_name_from_meta(GgufModelMeta {}, "en-ru-uk.tzf.gz") == "TinyASR English (INT4)"
+    assert is_deletable_speech_model_filename("en-ru-uk.tzf.gz")
 
     // Non-ASCII filenames whose byte offsets land mid-codepoint must never trap in *_with_ci.
     assert !starts_with_ci("модель.gguf", "vad-")

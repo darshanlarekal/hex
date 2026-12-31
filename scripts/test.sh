@@ -26,6 +26,11 @@ if [ "$(uname -s)" = Darwin ] && ! xcrun -sdk macosx metal --version >/dev/null 
   echo "test.sh: note — xcrun metal toolchain not installed; skipping spliced Metal shader compile gate" >&2
 fi
 
+# TinyASR static library for Linux ASR integration (vendored original Rust source).
+if [ "$(uname -s)" = "Linux" ] && { [ ! -f "$ROOT/libs/hex_host/vendor/tinyasr/lib/libtinyasr.a" ] || [ ! -f "$ROOT/libs/hex_host/vendor/tinyasr/include/tinyasr.h" ]; }; then
+  bash "$ROOT/scripts/build-tinyasr.sh" --install
+fi
+
 # 3. Warm unit tests + lint gate (Blood auto-syncs disk edits in its user-cache store)
 TEST_FILES=()
 while IFS= read -r f; do

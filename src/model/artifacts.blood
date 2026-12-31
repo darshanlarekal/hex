@@ -1,4 +1,4 @@
-/// Pinned GGUF and legacy GGML speech model catalog matching Hex 3 (22 downloadable models)
+/// Pinned GGUF, legacy GGML, and TinyASR INT4 speech model catalog (23 downloadable models)
 /// plus the macOS Smart Cleanup archive. All repositories, revisions, byte sizes, and SHA-256
 /// digests are pinned verbatim; zero `hex_host` imports.
 namespace hex
@@ -6,8 +6,8 @@ namespace hex
 priv const MODEL_SLOT_PARAKEET: u64 = 0
 priv const MODEL_SLOT_COHERE: u64 = 1
 priv const MODEL_ONBOARDING_CATALOG_COUNT: u64 = 2
-priv const MODEL_SPEECH_CATALOG_COUNT: u64 = 22
-priv const MODEL_SLOT_CLEANUP: u64 = 22
+priv const MODEL_SPEECH_CATALOG_COUNT: u64 = 23
+priv const MODEL_SLOT_CLEANUP: u64 = 23
 
 /// Language coverage set shared by pinned speech model catalog entries.
 @derive(Copy, Eq, Show)
@@ -408,6 +408,24 @@ priv fn core_download_model(slot: u64) -> Option<DownloadableModel> {
             fixed_lang: "sv",
         })
         22 => .Some(DownloadableModel {
+            slot: 22,
+            kind: DL_KIND_TINYASR_GZ,
+            display_name: "TinyASR English (INT4)",
+            size_label: "32 MB",
+            filename: "en-ru-uk.tzf.gz",
+            remote_filename: "models/en-ru-uk.tzf.gz",
+            bytes: 33_400_935u64,
+            sha256: "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+            hf_repo: "TelegramMessenger/TinyASR",
+            hf_rev: "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239",
+            direct_url: "",
+            lang_badge: "English",
+            lang_set: .English,
+            accepts_language_hint: true,
+            supports_language_detection: false,
+            fixed_lang: "en",
+        })
+        23 => .Some(DownloadableModel {
             slot: MODEL_SLOT_CLEANUP,
             kind: DL_KIND_CLEANUP_ZIP,
             display_name: "Smart Cleanup",

@@ -370,6 +370,9 @@ if [ "$HOST_OS" = "Darwin" ]; then
     trap 'if [ -n "${ACTOOL_PID:-}" ]; then kill "$ACTOOL_PID" 2>/dev/null || true; wait "$ACTOOL_PID" 2>/dev/null || true; fi' EXIT
   fi
 elif [ "$HOST_OS" = "Linux" ]; then
+  if [ ! -f "$ROOT/libs/hex_host/vendor/tinyasr/lib/libtinyasr.a" ] || [ ! -f "$ROOT/libs/hex_host/vendor/tinyasr/include/tinyasr.h" ]; then
+    bash "$ROOT/scripts/build-tinyasr.sh" --install
+  fi
   check_linux_transcribe
   setup_linux_wgpu_cc
 elif hex_is_windows; then
@@ -407,6 +410,9 @@ if [ "$HOST_OS" = "Linux" ]; then
   cp -R "$ROOT/resources/icons" "$LIN_RES/icons"
   rm -f "$LIN_RES/icons/onboarding/guide.hlsl" "$LIN_RES/icons/onboarding/guide.metal" \
     "$LIN_RES/icons/menubar-idle@2x.png" "$LIN_RES/icons/menubar-recording@2x.png"
+  if [ -d "$ROOT/resources/tinyasr" ]; then
+    cp -R "$ROOT/resources/tinyasr" "$LIN_RES/tinyasr"
+  fi
   if [ -d "$ROOT/resources/sounds" ]; then
     cp -R "$ROOT/resources/sounds" "$LIN_RES/sounds"
   fi
@@ -533,6 +539,9 @@ if hex_is_windows; then
   cp -R "$ROOT/resources/icons" "$STAGE_DIR/resources/icons"
   rm -f "$STAGE_DIR/resources/icons/onboarding/guide.metal" "$STAGE_DIR/resources/icons/onboarding/guide.wgsl" \
     "$STAGE_DIR/resources/icons/menubar-idle@2x.png" "$STAGE_DIR/resources/icons/menubar-recording@2x.png"
+  if [ -d "$ROOT/resources/tinyasr" ]; then
+    cp -R "$ROOT/resources/tinyasr" "$STAGE_DIR/resources/tinyasr"
+  fi
   if [ -d "$ROOT/resources/sounds" ]; then
     cp -R "$ROOT/resources/sounds" "$STAGE_DIR/resources/sounds"
   fi
@@ -609,6 +618,9 @@ chmod +x "$APP_DIR/Contents/MacOS/blood-hex"
 ln -sfn blood-hex "$APP_DIR/Contents/MacOS/hex"
 if [ -f "$DSP_OUT" ]; then
   cp -f "$DSP_OUT" "$APP_DIR/Contents/Frameworks/libhex_dsp.dylib"
+fi
+if [ -d "$ROOT/resources/tinyasr" ]; then
+  cp -R "$ROOT/resources/tinyasr" "$APP_DIR/Contents/Resources/tinyasr"
 fi
 if [ -d "$ROOT/resources/sounds" ]; then
   cp -R "$ROOT/resources/sounds" "$APP_DIR/Contents/Resources/sounds"

@@ -28,10 +28,10 @@ priv fn at_write_bytes_padded(path: str, head: [u8], total_len: u64) needs { std
     }
 }
 
-test "speech catalog pins all 22 unique models plus Smart Cleanup at slot 22" {
+test "speech catalog pins all 23 unique models plus Smart Cleanup at slot 23" {
     assert MODEL_ONBOARDING_CATALOG_COUNT == 2
-    assert MODEL_SPEECH_CATALOG_COUNT == 22
-    assert MODEL_SLOT_CLEANUP == 22
+    assert MODEL_SPEECH_CATALOG_COUNT == 23
+    assert MODEL_SLOT_CLEANUP == 23
 
     let seen: Vec<str> = []
     for slot in 0..MODEL_SPEECH_CATALOG_COUNT {
@@ -40,7 +40,7 @@ test "speech catalog pins all 22 unique models plus Smart Cleanup at slot 22" {
             return
         }
         assert m.slot == slot
-        assert m.kind == DL_KIND_GGUF
+        assert m.kind == DL_KIND_GGUF || m.kind == DL_KIND_TINYASR_GZ
         assert m.display_name.len() > 0
         assert m.size_label == format_model_size(model_size_mb(m.bytes))
         assert m.filename.len() > 0
@@ -61,7 +61,15 @@ test "speech catalog pins all 22 unique models plus Smart Cleanup at slot 22" {
     }
     assert cl.kind == DL_KIND_CLEANUP_ZIP
     assert cl.filename == "HexCleanupTagger-3-macos.zip"
-    assert core_download_model(23) is .None
+    assert core_download_model(24) is .None
+    let .Some(tz) = core_download_model(22) else {
+        assert false
+        return
+    }
+    assert tz.kind == DL_KIND_TINYASR_GZ && tz.display_name == "TinyASR English (INT4)"
+    assert tz.filename == "en-ru-uk.tzf.gz" && tz.remote_filename == "models/en-ru-uk.tzf.gz"
+    assert tz.bytes == 33_400_935u64 && tz.size_label == "32 MB"
+    assert core_model_download_url(tz, "") == "https://huggingface.co/TelegramMessenger/TinyASR/resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/en-ru-uk.tzf.gz"
 
     // KB-Whisper Medium downloads ggml-model-q5_0.bin and stores it as kb-whisper-medium-q5_0.bin.
     let .Some(kb) = core_download_model(21) else {
@@ -161,6 +169,8 @@ test "runtime_language_for_model translates locales, fixed hints, code-switching
     assert runtime_language_for_model("Qwen3-ASR-1.7B-Q8_0.gguf", "yue") == "yue"
 
     // Fixed single-language models override auto and other selections.
+    assert runtime_language_for_model("en-ru-uk.tzf.gz", "auto") == "en"
+    assert runtime_language_for_model("/models/en-ru-uk.tzf.gz", "en") == "en"
     assert runtime_language_for_model("ivrit-whisper-large-v3-turbo-Q8_0.gguf", "auto") == "he"
     assert runtime_language_for_model("QwenCleo-ASR-1.7B-Q8_0.gguf", "auto") == "ar"
     assert runtime_language_for_model("ggml-model-q5_0.bin", "auto") == "no"
@@ -186,6 +196,7 @@ test "model_language_choices, onboarding cap, and General Settings Language pick
     assert !model_shows_language_picker("kb-whisper-medium-q5_0.bin")
     assert !model_shows_language_picker("granite-speech-5.0-470m-turboctc-multilingual-Q8_0.gguf")
     assert !model_shows_language_picker("underdog-bark-3.0-pro-Q8_0.gguf")
+    assert !model_shows_language_picker("en-ru-uk.tzf.gz")
 
     assert model_shows_language_picker("whisper-large-v3-turbo-Q8_0.gguf")
     assert model_shows_language_picker("Qwen3-ASR-0.6B-Q8_0.gguf")
@@ -280,7 +291,7 @@ test "model picker badges: language and Live streaming flags stay truthful and n
     let lay_def = general_layout(st.width, snap, general_open_target(st))
     let lay_min = general_layout(660.0, snap, general_open_target(st))
 
-    // Only Parakeet 0.6B (Unified EN) and Nemotron 3.5 ASR stream among the 22 pinned models.
+    // Parakeet 0.6B, Nemotron 3.5 ASR, and TinyASR stream among the 23 pinned models.
     let live_count: u64 = 0
     for slot in 0..MODEL_SPEECH_CATALOG_COUNT {
         let .Some(m) = core_download_model(slot) else {
@@ -290,6 +301,7 @@ test "model picker badges: language and Live streaming flags stay truthful and n
         let streams = model_name_streams(m.filename)
         let expect_live = m.filename == "parakeet-unified-en-0.6b-Q8_0.gguf"
             || m.filename == "nemotron-3.5-asr-streaming-0.6b-Q8_0.gguf"
+            || m.filename == "en-ru-uk.tzf.gz"
         assert streams == expect_live
         let badge = model_picker_badge(m.lang_badge, streams)
         if expect_live {
@@ -321,7 +333,7 @@ test "model picker badges: language and Live streaming flags stay truthful and n
         }
         assert mdx + mdw <= rm.x + rm.w - DS_ROW_PX + 0.01
     }
-    assert live_count == 2
+    assert live_count == 3
 
     // Installed rows resolve catalog lang_badge by filename/path and keep custom GGUFs truthful.
     let nemo = InstalledModel {

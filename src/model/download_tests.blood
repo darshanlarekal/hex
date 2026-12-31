@@ -27,6 +27,11 @@ test "core model download catalog pins exact Hex artifact metadata and builds va
     assert cl.bytes == 30_444_561u64 && cl.sha256.len() == 64 && cl.kind == DL_KIND_CLEANUP_ZIP
     assert core_model_download_url(cl, "https://hf-mirror.com").starts_with("https://github.com/anomalyco/hex/releases/download/model-cleanup-tagger-3/")
     assert core_download_model(99) is .None
+    let .Some(tz) = core_download_model(22) else {
+        assert false
+        return
+    }
+    assert tz.display_name == "TinyASR English (INT4)" && tz.kind == DL_KIND_TINYASR_GZ
 }
 
 test "resolve_hf_endpoint rejects non-HTTPS, credentials, queries, fragments and trailing colons" {
@@ -47,6 +52,7 @@ test "missing_core_speech_count filters already installed models case-insensitiv
     assert missing_core_speech_count(empty.view_of()) == MODEL_SPEECH_CATALOG_COUNT
     assert missing_core_speech_slot_at(empty.view_of(), 0) == .Some(MODEL_SLOT_PARAKEET)
     assert missing_core_speech_slot_at(empty.view_of(), 1) == .Some(MODEL_SLOT_COHERE)
+    assert missing_core_speech_slot_at(empty.view_of(), 22) == .Some(22)
 
     let one: Vec<InstalledModel> = [InstalledModel { path: "/m/p.gguf", filename: "Parakeet-Unified-EN-0.6b-Q8_0.GGUF", display_name: "Parakeet 0.6B", size_mb: 697, active: true }]
     assert missing_core_speech_count(one.view_of()) == MODEL_SPEECH_CATALOG_COUNT - 1

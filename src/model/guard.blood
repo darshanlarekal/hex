@@ -143,6 +143,21 @@ priv fn validate_gguf_model_file(path: str) -> Result<str, str> needs { std.sys.
         if fsz < 24 {
             return .Err("model file is too small (${fsz} bytes)")
         }
+        if ends_with_ci(path, ".tzf.gz") || ends_with_ci(path, ".tzf") {
+            let hdr: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4)
+            let got = std.sys.Fs.read_at(fd, 0, 4, mut hdr)?
+            let v = hdr.view_of()
+            if ends_with_ci(path, ".tzf.gz") {
+                if got >= 2 && v[0] == 0x1fu8 && v[1] == 0x8bu8 {
+                    return .Ok("tinyasr int4 (.tzf.gz)")
+                }
+                return .Err("not a gzip-compressed TinyASR model")
+            }
+            if got == 4 && v[0] == 'T' && v[1] == 'Z' && v[2] == 'F' {
+                return .Ok("tinyasr int4 (.tzf)")
+            }
+            return .Err("not a TinyASR model (invalid magic bytes)")
+        }
         if ends_with_ci(path, ".bin") {
             let hdr: std.bytes.Bytes = std.bytes.Bytes.with_capacity(4)
             let got = std.sys.Fs.read_at(fd, 0, 4, mut hdr)?

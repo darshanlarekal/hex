@@ -13,6 +13,7 @@ priv fn has_skip_ext(path: str) -> bool {
         ".lock", ".png", ".jpg", ".jpeg", ".wav", ".gif", ".zip", ".a",
         ".dylib", ".gguf", ".ico", ".icns", ".mp4", ".pdf", ".ttf", ".otf",
         ".woff", ".woff2", ".hxt", ".bin", ".o",
+        ".onnx", ".tpar", ".tzf", ".gz",
         ".dll", ".exe", ".com", ".lib", ".obj", ".res", ".pdb", ".so",
     ]
     for ext in exts {

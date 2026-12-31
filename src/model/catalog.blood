@@ -10,6 +10,7 @@ pub enum ModelFamily {
     Qwen3
     Whisper
     SenseVoice
+    TinyAsr
     Unknown
 }
 
@@ -49,6 +50,7 @@ pub fn ModelFamily.slug(f: ModelFamily) -> str {
         ModelFamily.Qwen3 => "qwen"
         ModelFamily.Whisper => "whisper"
         ModelFamily.SenseVoice => "sensevoice"
+        ModelFamily.TinyAsr => "tinyasr"
         ModelFamily.Unknown => "unknown"
     }
 }
@@ -88,6 +90,8 @@ priv fn model_family_from_name(name_or_path: str) -> ModelFamily {
         .Whisper
     } else if low.contains("sensevoice") || low.contains("funasr") {
         .SenseVoice
+    } else if low.contains("tinyasr") || low.ends_with(".tzf.gz") || low.ends_with(".tzf") {
+        .TinyAsr
     } else {
         .Unknown
     }
@@ -112,6 +116,7 @@ priv fn model_default_chunk_ms(fam: ModelFamily) -> u64 {
         ModelFamily.Cohere => 32_000
         ModelFamily.Parakeet => 45_000
         ModelFamily.Qwen3 => 45_000
+        ModelFamily.TinyAsr => 45_000
         ModelFamily.Unknown => 30_000
     }
 }
@@ -133,7 +138,7 @@ priv fn model_effective_chunk_samples(fam: ModelFamily, native_max_audio_ms: u64
 priv fn model_cleanup_asr(fam: ModelFamily) -> hex.core.CleanupAsr {
     match fam {
         ModelFamily.Qwen3 => hex.core.CleanupAsr.Qwen3
-        ModelFamily.Parakeet | ModelFamily.Cohere | ModelFamily.Whisper | ModelFamily.SenseVoice | ModelFamily.Unknown => hex.core.CleanupAsr.Parakeet
+        ModelFamily.Parakeet | ModelFamily.Cohere | ModelFamily.Whisper | ModelFamily.SenseVoice | ModelFamily.TinyAsr | ModelFamily.Unknown => hex.core.CleanupAsr.Parakeet
     }
 }
 
@@ -142,6 +147,7 @@ priv fn model_cleanup_asr(fam: ModelFamily) -> hex.core.CleanupAsr {
 /// Offline Parakeet TDT (v2/v3), Fluid Speech Pro, custom Parakeet, and unknown models return false.
 priv fn model_name_streams(name_or_path: str) -> bool {
     let low = std.text.lower(path_basename(name_or_path))
+    if model_family_from_name(low) is .TinyAsr { return true }
     if !(model_family_from_name(low) is .Parakeet) { return false }
     low.contains("unified") || low.contains("streaming") || low.contains("realtime") || low.contains("cache-aware")
 }

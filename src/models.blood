@@ -316,7 +316,9 @@ priv fn scan_gguf_models_in_dir(dir: str, mut out: Vec<ScannedModel>) needs { st
         std.sys.IoError { .. } => []
     }
     for e in entries {
-        if e.name.len() < 6 || (!ends_with_ci(e.name, ".gguf") && !is_catalog_legacy_bin(e.name)) || is_auxiliary_gguf(e.name) { continue }
+        let is_gguf = ends_with_ci(e.name, ".gguf") || is_catalog_legacy_bin(e.name)
+        let is_tinyasr = ends_with_ci(e.name, ".tzf.gz") || ends_with_ci(e.name, ".tzf")
+        if e.name.len() < 6 || (!is_gguf && !is_tinyasr) || is_auxiliary_gguf(e.name) { continue }
         let full = path_join(dir, e.name)
         let already = for prev in out {
             if path_eq(prev.path, full) {
@@ -440,9 +442,10 @@ priv fn model_path_has_dot_segment(path: str, flavor: std.path.PathFlavor) -> bo
 priv fn is_deletable_speech_model_filename(leaf: str) -> bool {
     if leaf.len() == 0 || is_auxiliary_gguf(leaf) { return false }
     let has_ext = (ends_with_ci(leaf, ".gguf") && leaf.len() > 5) || (ends_with_ci(leaf, ".bin") && leaf.len() > 4)
+        || ends_with_ci(leaf, ".tzf.gz") || ends_with_ci(leaf, ".tzf")
     if !has_ext { return false }
     let .Some(cm) = catalog_model_by_filename(leaf) else { return false }
-    cm.slot < MODEL_SPEECH_CATALOG_COUNT && cm.kind == DL_KIND_GGUF
+    cm.slot < MODEL_SPEECH_CATALOG_COUNT && (cm.kind == DL_KIND_GGUF || cm.kind == DL_KIND_TINYASR_GZ)
 }
 
 /// Normalizes an allowed `models` directory (`blood_hex_home` with `append_models = true`, or

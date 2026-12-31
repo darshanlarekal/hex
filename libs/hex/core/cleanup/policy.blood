@@ -91,6 +91,7 @@ pub fn model_is_english_only(name_or_path: str) -> bool {
     if low.contains("parakeet-unified-en") || low.contains("parakeet-tdt-0.6b-v2")
         || low.contains("nemotron-speech-streaming-en")
         || low.contains("underdog-bark-3") || low.contains("underdog_bark_3")
+        || low.contains("en-ru-uk.tzf") || low.starts_with("tinyasr")
     {
         return true
     }

@@ -198,3 +198,15 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+### TinyASR (original Rust implementation, INT4 models)
+
+Blood Hex's optional **TinyASR English (INT4)** speech model backend uses the original
+[`dkaraush/tinyasr`](https://github.com/dkaraush/tinyasr) Rust library and its
+`en-ru-uk.tzf.gz` int4 Zipformer model pack, built locally with the `c-api` feature for
+CPU SIMD inference on Linux and linked in-process through `include/tinyasr.h`.
+
+- tinyasr library and model files: Copyright dkaraush and contributors, Apache License 2.0.
+- Model training data: primarily YODAS v3 (ESPnet, CC BY 3.0); see the upstream dataset card.
+- Silero VAD (used by TinyASR for voice activity detection): Copyright (c) 2020-present
+  Silero Team, MIT License; model file from the TinyASR repository.
+- tinypar paragraph model: part of the TinyASR repository, Apache License 2.0.

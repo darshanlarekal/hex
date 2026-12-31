@@ -324,7 +324,7 @@ priv fn step_model_downloads(mut app: LiveRuntime)
         if st == DL_STATE_DONE {
             if core_download_model(slot) is .Some(m) {
                 std.sys.Stdio.eprintln("[blood-hex] model_download done slot=${slot} file=${m.filename}")
-                if m.kind == DL_KIND_GGUF {
+                if m.kind == DL_KIND_GGUF || m.kind == DL_KIND_TINYASR_GZ {
                     let models_dir = live_hex_models_dir(app.settings)
                     app.history.models = discover_models_in(app.settings.model_path, models_dir, app.settings.blood_hex_home)
                     sync_installed_model_deletable(mut app.history, app.settings, app.models)

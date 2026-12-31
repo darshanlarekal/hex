@@ -3,6 +3,9 @@
 #include "hex_host.h"
 #include "transcribe.h"
 #include "transcribe/parakeet.h"
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+#include "tinyasr_shim.h"
+#endif
 #ifdef __APPLE__
 #include "blood_parakeet_dec.h"
 #include "transcribe_parakeet_hooks.h"
@@ -38,6 +41,9 @@
 typedef struct {
     struct transcribe_model   *model;
     struct transcribe_session *session;
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    HexTinyAsr                *tinyasr;
+#endif
     atomic_bool                abort_flag;
     const char                *last_text;
     uint64_t                   last_text_len;
@@ -332,6 +338,37 @@ uint64_t hex_asr_shim_load(const uint8_t *path, size_t path_len, uint64_t use_gp
     memcpy(cpath, path, path_len);
     cpath[path_len] = '\0';
 
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (hex_tinyasr_path_supported(cpath)) {
+        uint8_t tz_err[512] = {0};
+        uint64_t tz_caps[7] = {0};
+        uint64_t threads = (uint64_t)asr_resolve_threads(n_threads, 0u);
+        HexTinyAsr *tz = hex_tinyasr_load(cpath, threads, tz_caps, 7u, tz_err, sizeof(tz_err) - 1u);
+        if (!tz) {
+            char terr[512];
+            memcpy(terr, tz_err, sizeof(terr));
+            terr[sizeof(terr) - 1u] = '\0';
+            uint64_t n = fmt_err(out_err, err_cap, NULL, 0, terr, true);
+            if (out_caps && caps_cap >= 1u) out_caps[0] = n;
+            return 0;
+        }
+        HexAsrShim *h = (HexAsrShim *)calloc(1, sizeof(*h));
+        if (!h) {
+            hex_tinyasr_free(tz);
+            lit = "out of memory";
+            goto fail;
+        }
+        h->tinyasr = tz;
+        atomic_init(&h->abort_flag, false);
+        if (out_caps && caps_cap >= 6u) {
+            for (size_t i = 0; i < 6u && i < caps_cap; i++) out_caps[i] = tz_caps[i];
+            if (caps_cap >= 7u) out_caps[6] = 0u;
+        }
+        hex_asr_shim_set_error(NULL, 0);
+        return (uint64_t)(uintptr_t)h;
+    }
+#endif
+
     hex_asr_shim_init_logging(0);
     struct transcribe_model_load_params mp;
     transcribe_model_load_params_init(&mp);
@@ -415,6 +452,13 @@ fail: {
 void hex_asr_shim_free(uint64_t handle) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
     if (!s) return;
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) {
+        hex_tinyasr_free(s->tinyasr);
+        free(s);
+        return;
+    }
+#endif
     if (s->session) transcribe_session_free(s->session);
     if (s->model) {
 #ifdef __APPLE__
@@ -427,7 +471,11 @@ void hex_asr_shim_free(uint64_t handle) {
 
 void hex_asr_shim_set_abort(uint64_t handle, uint64_t aborted) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
-    if (s) atomic_store_explicit(&s->abort_flag, aborted != 0, memory_order_release);
+    if (!s) return;
+    atomic_store_explicit(&s->abort_flag, aborted != 0, memory_order_release);
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) hex_tinyasr_set_abort(s->tinyasr, aborted != 0);
+#endif
 }
 
 // Stack-allocated view over hex_asr.PackedVocab + language (zero malloc).
@@ -483,7 +531,11 @@ static int64_t stash_text(HexAsrShim *s, const char *txt, uint64_t len, uint8_t 
 
 uint64_t hex_asr_shim_copy_text(uint64_t handle, uint8_t *out, size_t out_cap) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
-    if (!s || !s->last_text || !out || out_cap == 0) return 0;
+    if (!s || !out || out_cap == 0) return 0;
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) return hex_tinyasr_copy_text(s->tinyasr, out, out_cap);
+#endif
+    if (!s->last_text) return 0;
     uint64_t n = s->last_text_len < out_cap ? s->last_text_len : out_cap;
     memcpy(out, s->last_text, (size_t)n);
     return n;
@@ -499,8 +551,26 @@ int64_t hex_asr_shim_transcribe(
     uint64_t *out_meta, size_t meta_cap, uint8_t *out, size_t out_cap
 ) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
-    if (!s || !s->session || !pcm || n_samples == 0 || n_samples > (size_t)INT32_MAX)
+    if (!s || !pcm || n_samples == 0 || n_samples > (size_t)INT32_MAX)
         return fail_meta(out_meta, meta_cap, out, out_cap, 0, "invalid transcribe arguments");
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) {
+        int64_t rc = hex_tinyasr_transcribe(s->tinyasr, pcm, n_samples, lang, lang_len, timed,
+                                            out_meta, meta_cap, out, out_cap);
+        if (rc == -2) return -2;
+        if (rc < 0) {
+            uint64_t elen = (out_meta && meta_cap >= 1u) ? out_meta[0] : 0u;
+            if (out && elen > 0 && elen > out_cap) {
+                // Error text too long for the caller's buffer; truncate safely.
+                if (out_cap > 0) out[0] = '\0';
+                if (out_meta && meta_cap >= 1u) out_meta[0] = 0;
+            }
+            return -1;
+        }
+        return rc;
+    }
+#endif
+    if (!s->session) return fail_meta(out_meta, meta_cap, out, out_cap, 0, "model not ready");
     s->last_text = NULL;
     s->last_text_len = 0;
     struct transcribe_run_params rp;
@@ -519,7 +589,14 @@ void hex_asr_shim_timing_counts(uint64_t handle, int32_t *out, size_t cap) {
     if (!out || cap < 3u) return;
     out[0] = out[1] = out[2] = 0;
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
-    if (!s || !s->session) return;
+    if (!s) return;
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) {
+        hex_tinyasr_timing_counts(s->tinyasr, out, cap);
+        return;
+    }
+#endif
+    if (!s->session) return;
     transcribe_timestamp_kind kind = transcribe_returned_timestamp_kind(s->session);
     out[0] = (int32_t)kind;
     if (kind >= TRANSCRIBE_TIMESTAMPS_SEGMENT) out[1] = transcribe_n_segments(s->session);
@@ -529,7 +606,11 @@ void hex_asr_shim_timing_counts(uint64_t handle, int32_t *out, size_t cap) {
 int64_t hex_asr_shim_timing_row(uint64_t handle, uint32_t is_word, int32_t idx,
                                 int64_t *out_ms, size_t ms_cap, uint8_t *out, size_t out_cap) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
-    if (!s || !s->session || !out_ms || ms_cap < 2u || idx < 0) return -1;
+    if (!s || !out_ms || ms_cap < 2u || idx < 0) return -1;
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) return hex_tinyasr_timing_row(s->tinyasr, is_word, idx, out_ms, ms_cap, out, out_cap);
+#endif
+    if (!s->session) return -1;
     const char *txt = NULL;
     if (is_word) {
         struct transcribe_word w;
@@ -557,7 +638,20 @@ int64_t hex_asr_shim_stream_begin(
     uint8_t *out_err, size_t err_cap
 ) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
-    if (!s || !s->session) return -(int64_t)(fmt_err(out_err, err_cap, NULL, 0, "model not ready", false) + 1u);
+    if (!s) {
+        return -(int64_t)(fmt_err(out_err, err_cap, NULL, 0, "model not ready", false) + 1u);
+    }
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) {
+        int64_t rc = hex_tinyasr_stream_begin(s->tinyasr, lang, lang_len, out_err, err_cap);
+        if (rc == 0) {
+            s->last_text = NULL;
+            s->last_text_len = 0;
+        }
+        return rc;
+    }
+#endif
+    if (!s->session) return -(int64_t)(fmt_err(out_err, err_cap, NULL, 0, "model not ready", false) + 1u);
     s->last_text = NULL;
     s->last_text_len = 0;
     struct transcribe_run_params rp;
@@ -586,8 +680,14 @@ int64_t hex_asr_shim_stream_begin(
 int64_t hex_asr_shim_stream_feed(uint64_t handle, const float *pcm, size_t n_samples,
                                  uint64_t *out_meta, size_t meta_cap, uint8_t *out, size_t out_cap) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
-    if (!s || !s->session || !pcm || n_samples == 0 || n_samples > (size_t)INT32_MAX)
+    if (!s || !pcm || n_samples == 0 || n_samples > (size_t)INT32_MAX)
         return fail_meta(out_meta, meta_cap, out, out_cap, 0, "invalid stream feed arguments");
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) {
+        return hex_tinyasr_stream_feed(s->tinyasr, pcm, n_samples, out_meta, meta_cap, out, out_cap);
+    }
+#endif
+    if (!s->session) return fail_meta(out_meta, meta_cap, out, out_cap, 0, "model not ready");
     s->last_text = NULL;
     s->last_text_len = 0;
     struct transcribe_stream_update upd;
@@ -604,7 +704,13 @@ int64_t hex_asr_shim_stream_feed(uint64_t handle, const float *pcm, size_t n_sam
 int64_t hex_asr_shim_stream_finish(uint64_t handle, uint64_t *out_meta, size_t meta_cap,
                                    uint8_t *out, size_t out_cap) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
-    if (!s || !s->session) return fail_meta(out_meta, meta_cap, out, out_cap, 0, "model not ready");
+    if (!s) return fail_meta(out_meta, meta_cap, out, out_cap, 0, "model not ready");
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) {
+        return hex_tinyasr_stream_finish(s->tinyasr, out_meta, meta_cap, out, out_cap);
+    }
+#endif
+    if (!s->session) return fail_meta(out_meta, meta_cap, out, out_cap, 0, "model not ready");
     s->last_text = NULL;
     s->last_text_len = 0;
     struct transcribe_stream_update upd;
@@ -624,10 +730,19 @@ void hex_asr_shim_stream_reset(uint64_t handle) {
     if (!s) return;
     s->last_text = NULL;
     s->last_text_len = 0;
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s->tinyasr) {
+        hex_tinyasr_stream_reset(s->tinyasr);
+        return;
+    }
+#endif
     if (s->session) transcribe_stream_reset(s->session);
 }
 
 uint64_t hex_asr_shim_stream_is_active(uint64_t handle) {
     HexAsrShim *s = (HexAsrShim *)(uintptr_t)handle;
+#if defined(__linux__) && defined(HEX_HAVE_TINYASR)
+    if (s && s->tinyasr) return hex_tinyasr_stream_is_active(s->tinyasr) ? 1u : 0u;
+#endif
     return (s && s->session && transcribe_stream_get_state(s->session) == TRANSCRIBE_STREAM_ACTIVE) ? 1u : 0u;
 }
